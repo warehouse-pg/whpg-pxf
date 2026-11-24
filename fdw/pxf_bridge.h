@@ -53,6 +53,7 @@ typedef struct PxfFdwScanState
 	PxfOptions *options;
 	CopyState	cstate;
 	ProjectionInfo *projectionInfo;
+	bool		eof;			/* PXF's response has been read to its end */
 } PxfFdwScanState;
 
 /*
@@ -79,6 +80,9 @@ void		PxfBridgeCleanup(PxfFdwModifyState *context);
 
 /* Sets up data before starting import */
 void		PxfBridgeImportStart(PxfFdwScanState *pxfsstate);
+
+/* Releases what PxfBridgeImportStart set up */
+void		PxfBridgeImportCleanup(PxfFdwScanState *pxfsstate);
 
 /* Sets up data before starting export */
 void		PxfBridgeExportStart(PxfFdwModifyState *pxfmstate);
