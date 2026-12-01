@@ -13,7 +13,10 @@ import java.util.stream.Collectors;
 import static org.testng.Assert.assertEquals;
 
 /**
- * Pins {@link MultiNodeCluster#nodesForOperation} on the layout of MultiNodesCluster.xml. Pure-logic
+ * Pins {@link MultiNodeCluster#nodesForOperation} on a layout like MultiNodesCluster.xml's (a
+ * coordinator and two segment hosts, each running PXF), with hive added on the coordinator and a
+ * hadoop node for hbase and hive, so that every rule has a node to pick. MultiNodesCluster.xml
+ * itself lists hive on no node, so with it a hive start, stop or restart runs nowhere. Pure-logic
  * test, no cluster needed: {@code mvn -Dtest=MultiNodeClusterNodesTest test} from automation/.
  */
 public class MultiNodeClusterNodesTest {
