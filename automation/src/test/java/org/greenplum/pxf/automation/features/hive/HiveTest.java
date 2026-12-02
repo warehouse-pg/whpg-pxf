@@ -12,6 +12,7 @@ import org.greenplum.pxf.automation.utils.tables.ComparisonUtils;
 import jsystem.utils.FileUtils;
 import org.junit.Assert;
 import org.postgresql.util.PSQLException;
+import org.testng.SkipException;
 import org.testng.annotations.Test;
 
 import java.io.File;
@@ -166,7 +167,9 @@ public class HiveTest extends HiveBaseTest {
 
     @Test(groups = {"features", "security"})
     public void testSecureServerAndNonSecuredServer() throws Exception {
-        if (hdfsNonSecure == null) return;
+        if (hdfsNonSecure == null) {
+            throw new SkipException("no non-secured Hadoop cluster in the SUT (hdfsNonSecure)");
+        }
 
         Hive hiveNonSecure = (Hive) SystemManagerImpl.getInstance().getSystemObject("hiveNonSecure");
 

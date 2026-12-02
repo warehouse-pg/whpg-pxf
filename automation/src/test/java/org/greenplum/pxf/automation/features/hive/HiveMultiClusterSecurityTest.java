@@ -6,6 +6,7 @@ import org.greenplum.pxf.automation.components.hdfs.Hdfs;
 import org.greenplum.pxf.automation.components.hive.Hive;
 import org.greenplum.pxf.automation.structures.tables.hive.HiveTable;
 
+import org.testng.SkipException;
 import org.testng.annotations.Test;
 
 /**
@@ -41,7 +42,9 @@ import org.testng.annotations.Test;
         Hdfs hdfs2 = (Hdfs) systemManager.
                 getSystemObject("/sut", "hdfs2", -1, null, false, null, SutFactory.getInstance().getSutInstance());
 
-        if (hdfs2 == null) return;
+        if (hdfs2 == null) {
+            throw new SkipException("no second secured Hadoop cluster in the SUT (hdfs2)");
+        }
 
         trySecureLogin(hdfs2, hdfs2.getTestKerberosPrincipal());
         initializeWorkingDirectory(hdfs2, gpdb.getUserName());
