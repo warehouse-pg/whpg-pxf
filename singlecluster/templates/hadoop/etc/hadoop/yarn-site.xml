@@ -43,7 +43,7 @@
         <property>
             <name>yarn.application.classpath</name>
 	        <value>
-		    $HADOOP_CONF,
+		    ${HADOOP_CONF_DIR},
 		    ${HADOOP_HOME}/share/hadoop/common/*,
 		    ${HADOOP_HOME}/share/hadoop/common/lib/*,
 		    ${HADOOP_HOME}/share/hadoop/hdfs/*,
