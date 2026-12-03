@@ -277,14 +277,14 @@ public class JdbcHiveTest extends BaseFeature {
     @FailsWithFDW
     @Test(groups = {"features", "multiClusterSecurity"})
     public void jdbcHiveWriteToTwoSecuredServers() throws Exception {
-        prepareDataForWriteTest();
-        createTablesForWriteTest(hive, "hive", "db-hive");
         hdfs2 = (Hdfs) systemManager.getSystemObject("/sut", "hdfs2", -1, null, false, null, SutFactory.getInstance().getSutInstance());
 
         if (hdfs2 == null) {
             throw new SkipException("no second secured Hadoop cluster in the SUT (hdfs2)");
         }
 
+        prepareDataForWriteTest();
+        createTablesForWriteTest(hive, "hive", "db-hive");
         trySecureLogin(hdfs2, hdfs2.getTestKerberosPrincipal());
         initializeWorkingDirectory(hdfs2, gpdb.getUserName());
 
