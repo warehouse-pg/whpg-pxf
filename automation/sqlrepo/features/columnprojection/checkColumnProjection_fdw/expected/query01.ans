@@ -111,16 +111,25 @@ SELECT t0, colprojvalue FROM test_column_projection WHERE a1 <= 5 ORDER BY t0;
  F  | t0|a1|colprojvalue
 (6 rows)
 
+-- The planner's choice of aggregation decides which columns the foreign scan asks for: a
+-- partial hash aggregate directly on the scan takes the whole row (no projection), a sort-based
+-- plan only the columns it needs. Which one it picks depends on the cluster (it differs
+-- between 3 segments on one host and 4 on two), so the query runs with hash aggregation off:
+-- a sort-based plan on both.
+SET enable_hashagg = off;
+SET
 SELECT t0, colprojvalue FROM test_column_projection GROUP BY t0, colprojvalue HAVING AVG(a1) < 5 ORDER BY t0;
  t0 |    colprojvalue
-----+----------------------
- A  | No Column Projection
- B  | No Column Projection
- C  | No Column Projection
- D  | No Column Projection
- E  | No Column Projection
+----+--------------------
+ A  | t0|a1|colprojvalue
+ B  | t0|a1|colprojvalue
+ C  | t0|a1|colprojvalue
+ D  | t0|a1|colprojvalue
+ E  | t0|a1|colprojvalue
 (5 rows)
 
+RESET enable_hashagg;
+RESET
 SELECT b.value, a.colprojvalue FROM test_column_projection a JOIN t0_values b ON a.t0 = b.key;
  value |  colprojvalue
 -------+-----------------
