@@ -25,11 +25,13 @@ SELECT t0, colprojvalue FROM test_column_projection WHERE a1 < 5 ORDER BY t0;
 
 SELECT t0, colprojvalue FROM test_column_projection WHERE a1 <= 5 ORDER BY t0;
 
--- The planner's choice of aggregation decides which columns the foreign scan asks for: a
--- partial hash aggregate directly on the scan takes the whole row (no projection), a sort-based
--- plan only the columns it needs. Which one it picks depends on the cluster (it differs
--- between 3 segments on one host and 4 on two), so the query runs with hash aggregation off:
--- a sort-based plan on both.
+-- pxf_fdw sends PXF the column list only when the executor projects the scan's rows. Under a
+-- hash aggregate placed directly on the foreign scan, the planner lets the scan return the
+-- whole row, so there is no projection and PXF is sent no column list; under a sort or a
+-- motion the scan returns only t0, colprojvalue and a1, and PXF gets those. Which plan the
+-- planner picks depends on the cluster (3 segments on one host: the hash aggregate; 4 on
+-- two hosts: a motion), so this query runs with hash aggregation off: then a sort (one host)
+-- or a motion (two hosts) sits on the scan, and PXF gets the three columns on both.
 SET enable_hashagg = off;
 
 SELECT t0, colprojvalue FROM test_column_projection GROUP BY t0, colprojvalue HAVING AVG(a1) < 5 ORDER BY t0;
