@@ -44,10 +44,15 @@ order: `https://dlcdn.apache.org`, then `https://archive.apache.org/dist`.
 disappears from it when a newer one ships (HBase 2.6.5, ZooKeeper 3.8.6
 and Hive 4.0.1 are archive-only today); `archive.apache.org` keeps every
 release. The checksum sidecar is always taken from the mirror that served
-the tarball: a mirror can keep a sidecar after the tarball itself is gone
-(`dlcdn.apache.org` still serves the HBase 2.6.5 and ZooKeeper 3.8.6
-`.sha512` files), so the script never checks a tarball against another
-mirror's sidecar, and stops if the serving mirror has none.
+the tarball, so a tarball is never checked against another mirror's
+sidecar; the script stops if the serving mirror has none. (For a release it
+no longer carries, `dlcdn.apache.org` returns 404 for the tarball and
+redirects the sidecar to `archive.apache.org`.)
+
+A stalled transfer counts as a failed attempt: no connection within 30 s,
+or under 1 KB/s for 60 s, and curl retries (three times), then the next
+mirror is tried. `archive.apache.org` is slow at times and can stall a
+large download.
 
 To use other mirrors (an internal mirror, a proxy), set `APACHE_MIRRORS`
 to their base URLs, space-separated, in the order to try:

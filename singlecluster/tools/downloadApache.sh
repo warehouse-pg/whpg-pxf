@@ -22,9 +22,11 @@
 # archive.apache.org. dlcdn carries only current releases: a pinned version
 # disappears from it when a newer one ships (HBase 2.6.5 and ZooKeeper 3.8.6
 # did), while archive.apache.org keeps every release. The checksum sidecar is
-# always fetched from the mirror that served the tarball, never from another:
-# a mirror can keep a sidecar after the tarball itself is gone. Override the
-# list, in order, with APACHE_MIRRORS (space-separated base URLs).
+# always fetched from the mirror that served the tarball, never from another,
+# so a tarball is only checked against its own mirror's sidecar. (For a
+# release it no longer carries, dlcdn returns 404 for the tarball and
+# redirects the sidecar to archive.apache.org.) Override the list, in order,
+# with APACHE_MIRRORS (space-separated base URLs).
 #
 # Note on Hive: Apache publishes .sha256 sidecars for Hive, not .sha512
 # (verified via HTTP HEAD for both 2.3.8 and 4.0.1). Per-component
@@ -85,6 +87,12 @@ echo "  Hadoop    = ${HADOOP_VERSION}"
 echo "  HBase     = ${HBASE_VERSION}"
 echo "  ZooKeeper = ${ZOOKEEPER_VERSION}"
 echo "  Hive      = ${HIVE_VERSION}"
+
+# curl options for every download: --retry repeats transient failures, and
+# the time limits make a stalled transfer one of them (archive.apache.org can
+# stall mid-file): no connection in 30 s, or under 1 KB/s for 60 s, fails the
+# attempt instead of waiting forever.
+curl_opts=(-fL --retry 3 --retry-delay 5 --connect-timeout 30 --speed-limit 1024 --speed-time 60)
 
 # Mirror base URLs, tried in order for each tarball.
 read -r -a mirrors <<< "${APACHE_MIRRORS:-https://dlcdn.apache.org https://archive.apache.org/dist}"
@@ -194,7 +202,7 @@ download_and_verify() {
     for mirror in "${mirrors[@]}"; do
         echo "[fetch] ${local_name} from ${mirror}"
         tried+=" ${mirror}/${path}"
-        if curl -fL --retry 3 --retry-delay 5 -o "${tarball}" "${mirror}/${path}"; then
+        if curl "${curl_opts[@]}" -o "${tarball}" "${mirror}/${path}"; then
             served="${mirror}"
             break
         fi
@@ -205,7 +213,7 @@ download_and_verify() {
         echo "ERROR: no mirror served ${local_name}; tried:${tried}" >&2
         exit 1
     fi
-    if ! curl -fL --retry 3 --retry-delay 5 -o "${sidecar}" "${served}/${path}.${algo}"; then
+    if ! curl "${curl_opts[@]}" -o "${sidecar}" "${served}/${path}.${algo}"; then
         rm -f "${tarball}" "${sidecar}"
         echo "ERROR: ${served} served ${local_name} but not its ${algo} sidecar (${served}/${path}.${algo});" >&2
         echo "       the checksum is not taken from another mirror" >&2
