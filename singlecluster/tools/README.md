@@ -29,22 +29,45 @@ Component versions are sourced at runtime from `server/gradle.properties`
 The values shown below are the current pins (for orientation;
 `gradle.properties` may move ahead of this table):
 
-| Component | gradle.properties key      | Current pin | Source                  | Checksum |
-|-----------|----------------------------|-------------|-------------------------|----------|
-| Hadoop    | `hadoopVersion`            | 3.4.3       | `dlcdn.apache.org`      | `.sha512` |
-| HBase     | `hbaseVersion`             | 2.6.5       | `dlcdn.apache.org`      | `.sha512` |
-| ZooKeeper | `zookeeperVersion`         | 3.8.6       | `dlcdn.apache.org`      | `.sha512` |
-| Hive      | `singleclusterHiveVersion` | 4.0.1       | `archive.apache.org`    | `.sha256` |
+| Component | gradle.properties key      | Current pin | Checksum  |
+|-----------|----------------------------|-------------|-----------|
+| Hadoop    | `hadoopVersion`            | 3.4.3       | `.sha512` |
+| HBase     | `hbaseVersion`             | 2.6.5       | `.sha512` |
+| ZooKeeper | `zookeeperVersion`         | 3.8.6       | `.sha512` |
+| Hive      | `singleclusterHiveVersion` | 4.0.1       | `.sha256` |
+
+### Mirrors
+
+Each tarball is fetched from the first mirror that serves it, in this
+order: `https://dlcdn.apache.org`, then `https://archive.apache.org/dist`.
+`dlcdn.apache.org` carries only current releases, so a pinned version
+disappears from it when a newer one ships (HBase 2.6.5, ZooKeeper 3.8.6
+and Hive 4.0.1 are archive-only today); `archive.apache.org` keeps every
+release. The checksum sidecar is always taken from the mirror that served
+the tarball, so a tarball is never checked against another mirror's
+sidecar; the script stops if the serving mirror has none. (For a release it
+no longer carries, `dlcdn.apache.org` returns 404 for the tarball and
+redirects the sidecar to `archive.apache.org`.)
+
+A stalled transfer counts as a failed attempt: no connection within 30 s,
+or under 1 KB/s for 60 s, and curl retries (three times), then the next
+mirror is tried. `archive.apache.org` is slow at times and can stall a
+large download.
+
+To use other mirrors (an internal mirror, a proxy), set `APACHE_MIRRORS`
+to their base URLs, space-separated, in the order to try:
+
+```bash
+APACHE_MIRRORS="https://mirror.example.org/apache https://archive.apache.org/dist" ./downloadApache.sh
+```
 
 Hive is pinned by `singleclusterHiveVersion` — the test-cluster SERVER
 pin — rather than by `hiveVersion`, which selects the Hive client jars
 PXF compiles against. See the comments on both keys in
 `gradle.properties`.
 
-Hive 4.0.1 is an archived release (`dlcdn.apache.org` only serves the
-newest line, currently 4.1.x); only `.sha256` sidecars are published on
-`archive.apache.org` (verified for both 2.3.8 and 4.0.1 — no `.sha512`
-exists). The script handles per-component checksum algorithms via the
+Apache publishes only `.sha256` sidecars for Hive (verified for both
+2.3.8 and 4.0.1 — no `.sha512` exists). The script handles per-component checksum algorithms via the
 inline `components=` table at the top of the file.
 
 ### History
