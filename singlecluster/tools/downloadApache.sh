@@ -13,14 +13,22 @@
 # Do NOT hardcode versions in this file.
 #
 # Components:
-#   - Hadoop    (dlcdn.apache.org, .sha512 checksum)
-#   - HBase     (dlcdn.apache.org, .sha512 checksum)
-#   - ZooKeeper (dlcdn.apache.org, .sha512 checksum)
-#   - Hive      (archive.apache.org, .sha256 checksum — see note)
+#   - Hadoop    (.sha512 checksum)
+#   - HBase     (.sha512 checksum)
+#   - ZooKeeper (.sha512 checksum)
+#   - Hive      (.sha256 checksum — see note)
 #
-# Note on Hive: dlcdn.apache.org carries only current Apache releases.
-# Superseded lines (2.3.x, and 4.0.x since 4.1 shipped) live on
-# archive.apache.org, which publishes .sha256 sidecars but NOT .sha512
+# Mirrors: each tarball is tried on dlcdn.apache.org first, then on
+# archive.apache.org. dlcdn carries only current releases: a pinned version
+# disappears from it when a newer one ships (HBase 2.6.5 and ZooKeeper 3.8.6
+# did), while archive.apache.org keeps every release. The checksum sidecar is
+# always fetched from the mirror that served the tarball, never from another,
+# so a tarball is only checked against its own mirror's sidecar. (For a
+# release it no longer carries, dlcdn returns 404 for the tarball and
+# redirects the sidecar to archive.apache.org.) Override the list, in order,
+# with APACHE_MIRRORS (space-separated base URLs).
+#
+# Note on Hive: Apache publishes .sha256 sidecars for Hive, not .sha512
 # (verified via HTTP HEAD for both 2.3.8 and 4.0.1). Per-component
 # checksum algorithm is therefore configurable below.
 #
@@ -80,13 +88,22 @@ echo "  HBase     = ${HBASE_VERSION}"
 echo "  ZooKeeper = ${ZOOKEEPER_VERSION}"
 echo "  Hive      = ${HIVE_VERSION}"
 
-# Each entry: <local_filename>|<url>|<sha_algo>|<sha_url>
-# sha_algo is "sha512" or "sha256"; sha_url is the sidecar URL.
+# curl options for every download: --retry repeats transient failures, and
+# the time limits make a stalled transfer one of them (archive.apache.org can
+# stall mid-file): no connection in 30 s, or under 1 KB/s for 60 s, fails the
+# attempt instead of waiting forever.
+curl_opts=(-fL --retry 3 --retry-delay 5 --connect-timeout 30 --speed-limit 1024 --speed-time 60)
+
+# Mirror base URLs, tried in order for each tarball.
+read -r -a mirrors <<< "${APACHE_MIRRORS:-https://dlcdn.apache.org https://archive.apache.org/dist}"
+
+# Each entry: <local_filename>|<path under a mirror>|<sha_algo>
+# sha_algo is "sha512" or "sha256"; the sidecar is <path>.<sha_algo>.
 components=(
-    "hadoop-${HADOOP_VERSION}.tar.gz|https://dlcdn.apache.org/hadoop/common/hadoop-${HADOOP_VERSION}/hadoop-${HADOOP_VERSION}.tar.gz|sha512|https://dlcdn.apache.org/hadoop/common/hadoop-${HADOOP_VERSION}/hadoop-${HADOOP_VERSION}.tar.gz.sha512"
-    "hbase-${HBASE_VERSION}-bin.tar.gz|https://dlcdn.apache.org/hbase/${HBASE_VERSION}/hbase-${HBASE_VERSION}-bin.tar.gz|sha512|https://dlcdn.apache.org/hbase/${HBASE_VERSION}/hbase-${HBASE_VERSION}-bin.tar.gz.sha512"
-    "apache-zookeeper-${ZOOKEEPER_VERSION}-bin.tar.gz|https://dlcdn.apache.org/zookeeper/zookeeper-${ZOOKEEPER_VERSION}/apache-zookeeper-${ZOOKEEPER_VERSION}-bin.tar.gz|sha512|https://dlcdn.apache.org/zookeeper/zookeeper-${ZOOKEEPER_VERSION}/apache-zookeeper-${ZOOKEEPER_VERSION}-bin.tar.gz.sha512"
-    "apache-hive-${HIVE_VERSION}-bin.tar.gz|https://archive.apache.org/dist/hive/hive-${HIVE_VERSION}/apache-hive-${HIVE_VERSION}-bin.tar.gz|sha256|https://archive.apache.org/dist/hive/hive-${HIVE_VERSION}/apache-hive-${HIVE_VERSION}-bin.tar.gz.sha256"
+    "hadoop-${HADOOP_VERSION}.tar.gz|hadoop/common/hadoop-${HADOOP_VERSION}/hadoop-${HADOOP_VERSION}.tar.gz|sha512"
+    "hbase-${HBASE_VERSION}-bin.tar.gz|hbase/${HBASE_VERSION}/hbase-${HBASE_VERSION}-bin.tar.gz|sha512"
+    "apache-zookeeper-${ZOOKEEPER_VERSION}-bin.tar.gz|zookeeper/zookeeper-${ZOOKEEPER_VERSION}/apache-zookeeper-${ZOOKEEPER_VERSION}-bin.tar.gz|sha512"
+    "apache-hive-${HIVE_VERSION}-bin.tar.gz|hive/hive-${HIVE_VERSION}/apache-hive-${HIVE_VERSION}-bin.tar.gz|sha256"
 )
 
 # Use shasum on macOS / sha512sum + sha256sum on Linux. Both produce the
@@ -163,7 +180,7 @@ extract_expected_hash() {
 }
 
 download_and_verify() {
-    local local_name="$1" url="$2" algo="$3" sha_url="$4"
+    local local_name="$1" path="$2" algo="$3"
     local tarball="${tars_dir}/${local_name}"
     local sidecar="${tars_dir}/${local_name}.${algo}"
 
@@ -180,9 +197,28 @@ download_and_verify() {
         rm -f "${tarball}" "${sidecar}"
     fi
 
-    echo "[fetch] ${local_name}"
-    curl -fL --retry 3 --retry-delay 5 -o "${tarball}" "${url}"
-    curl -fL --retry 3 --retry-delay 5 -o "${sidecar}" "${sha_url}"
+    # The first mirror that serves the tarball also provides the sidecar.
+    local mirror served="" tried=""
+    for mirror in "${mirrors[@]}"; do
+        echo "[fetch] ${local_name} from ${mirror}"
+        tried+=" ${mirror}/${path}"
+        if curl "${curl_opts[@]}" -o "${tarball}" "${mirror}/${path}"; then
+            served="${mirror}"
+            break
+        fi
+        rm -f "${tarball}"
+        echo "[miss]  ${local_name} not served by ${mirror}"
+    done
+    if [[ -z "${served}" ]]; then
+        echo "ERROR: no mirror served ${local_name}; tried:${tried}" >&2
+        exit 1
+    fi
+    if ! curl "${curl_opts[@]}" -o "${sidecar}" "${served}/${path}.${algo}"; then
+        rm -f "${tarball}" "${sidecar}"
+        echo "ERROR: ${served} served ${local_name} but not its ${algo} sidecar (${served}/${path}.${algo});" >&2
+        echo "       the checksum is not taken from another mirror" >&2
+        exit 1
+    fi
 
     local expected actual
     expected=$(extract_expected_hash "${sidecar}" "${algo}")
@@ -201,8 +237,8 @@ download_and_verify() {
 }
 
 for entry in "${components[@]}"; do
-    IFS='|' read -r local_name url algo sha_url <<< "${entry}"
-    download_and_verify "${local_name}" "${url}" "${algo}" "${sha_url}"
+    IFS='|' read -r local_name path algo <<< "${entry}"
+    download_and_verify "${local_name}" "${path}" "${algo}"
 done
 
 echo ""
