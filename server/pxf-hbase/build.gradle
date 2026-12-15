@@ -30,12 +30,19 @@ dependencies {
     implementation("org.apache.hbase:hbase-protocol-shaded")         { transitive = false }
     implementation("org.apache.hbase.thirdparty:hbase-shaded-protobuf:4.1.13") { transitive = false }
     implementation("org.apache.hbase.thirdparty:hbase-unsafe:4.1.13") { transitive = false }
-    // HBase 2.6.x internals (cache, collections, gson) live under
+    // HBase 2.6.x's shaded Guava (cache, collections) lives under
     // org.apache.hbase.thirdparty.com.google.common.* in this artifact.
     // Without it, HBase code throws NoClassDefFoundError: CacheLoader at runtime
     // on any read path. Surfaced during HBase 2.x runtime bring-up.
     // Same finding-shape as hbase-unsafe and hadoop-shaded-guava.
     implementation("org.apache.hbase.thirdparty:hbase-shaded-miscellaneous:4.1.13") { transitive = false }
+    // HBase's shaded Gson (org.apache.hbase.thirdparty.com.google.gson), which
+    // hbase-common declares and transitive = false leaves out. HBase turns an
+    // Operation (Scan, Get, Put) into JSON with it, e.g. when a scanner's close
+    // fails and ScannerCallable logs the scan; without it that throws
+    // NoClassDefFoundError: GsonBuilder, and JsonMapper then fails for the
+    // rest of the process.
+    implementation("org.apache.hbase.thirdparty:hbase-shaded-gson:4.1.13") { transitive = false }
     // HBase 2.5+ added OpenTelemetry client-side tracing (HBASE-26125 family).
     // HBase client code references io.opentelemetry.api.trace.Span via invokedynamic;
     // without this dep, any HBase operation throws BootstrapMethodError:
