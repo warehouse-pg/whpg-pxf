@@ -65,7 +65,11 @@ features (external cluster mode, CLI changes) are tracked separately and are
 
 ### Library bundle
 
-- HBase client **1.3.2 → 2.6.5** (current Apache release).
+- HBase client **1.3.2 → 2.6.5** (current Apache release), with the shaded
+  Gson it needs (`hbase-shaded-gson` 4.1.13). Without it, a failed close of an
+  HBase scanner logged `NoClassDefFoundError` instead of HBase's message, and
+  HBase could not turn a Scan, Get or Put into JSON for the rest of the PXF
+  process.
 - Hadoop **2.10.2 → 3.4.3**.
 - ZooKeeper **3.4.6 → 3.8.6** (matches HBase 2.6.5's declared ZooKeeper version).
 - AWS SDK v2 (**2.35.4**) bundled alongside v1, plus the S3 analytics
