@@ -405,6 +405,14 @@ Two things deliberately did **not** move:
 
 ### Bug Fixes
 
+- An external table with `FORMAT 'TEXT'` and a `bytea` column failed with
+  `PXF server error : java.lang.NullPointerException` when its profile has no
+  format suffix, such as `jdbc` or `HiveText`. An external table sends its
+  format to PXF only when it is CSV, so PXF had no format to check when it
+  wrote a `bytea` value for a TEXT table. Such a read now returns the values.
+  The same applied to a `FORMAT 'CUSTOM'` table whose formatter is not
+  `pxfwritable_import`. `FORMAT 'CSV'`, `pxfwritable_import` and `pxf_fdw` were
+  not affected.
 - `pxf_fdw` foreign tables read with `mpp_execute 'coordinator'` (or
   `'master'`), or with `mpp_execute 'any'`, crashed the coordinator, or,
   joined with a distributed table, returned no rows or only some of them.

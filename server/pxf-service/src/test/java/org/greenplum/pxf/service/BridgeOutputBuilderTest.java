@@ -301,6 +301,48 @@ public class BridgeOutputBuilderTest {
                 new String(dos.getOutput(), StandardCharsets.UTF_8));
     }
 
+    /*
+     * An external table sends its format only when it is CSV, so a TEXT table read with a
+     * profile that carries no format suffix (jdbc, HiveText, ...) arrives with no format.
+     */
+    @Test
+    public void testTextSerializationOfByteaWithoutFormat() throws Exception {
+        assertEquals("1\t\\\\x0102ff\t\\N\t\\\\x\n", serializeByteaRowAsText(null));
+    }
+
+    @Test
+    public void testTextSerializationOfByteaWithProfileFormat() throws Exception {
+        // FORMAT 'TEXT' with a profile such as hdfs:parquet: the format is the profile's suffix
+        assertEquals("1\t\\\\x0102ff\t\\N\t\\\\x\n", serializeByteaRowAsText("parquet"));
+    }
+
+    @Test
+    public void testCsvSerializationOfByteaIsCaseInsensitive() throws Exception {
+        assertEquals("1\t\\x0102ff\t\\N\t\\x\n", serializeByteaRowAsText("csv"));
+        assertEquals("1\t\\x0102ff\t\\N\t\\x\n", serializeByteaRowAsText("CSV"));
+    }
+
+    private String serializeByteaRowAsText(String tableFormat) throws Exception {
+        RequestContext context = new RequestContext();
+        context.setOutputFormat(OutputFormat.TEXT);
+        context.setFormat(tableFormat);
+        context.getGreenplumCSV().withDelimiter('\t').withValueOfNull("\\N");
+        addColumn(context, 0, DataType.INTEGER, "id");
+        addColumn(context, 1, DataType.BYTEA, "bin");
+        addColumn(context, 2, DataType.BYTEA, "bin_null");
+        addColumn(context, 3, DataType.BYTEA, "bin_empty");
+
+        List<Writable> outputQueue = makeBuilder(context).makeOutput(Arrays.asList(
+                new OneField(DataType.INTEGER.getOID(), 1),
+                new OneField(DataType.BYTEA.getOID(), new byte[]{0x01, 0x02, (byte) 0xff}),
+                new OneField(DataType.BYTEA.getOID(), null),
+                new OneField(DataType.BYTEA.getOID(), new byte[0])));
+
+        assertEquals(1, outputQueue.size());
+        outputQueue.get(0).write(dos);
+        return new String(dos.getOutput(), StandardCharsets.UTF_8);
+    }
+
     @Test
     public void testGetErrorOutputForText() throws Exception {
         Exception e = new Exception("test message");

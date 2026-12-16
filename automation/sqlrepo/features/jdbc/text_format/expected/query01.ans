@@ -1,0 +1,70 @@
+-- @description query01 for JDBC FORMAT 'TEXT' reads, where the table format is not sent
+SET timezone='utc';
+SET
+SELECT t1, bin FROM pxf_jdbc_text_format ORDER BY t1;
+           t1           | bin 
+------------------------+-----
+ row1                   | 1
+ row10                  | 0
+ row11                  | 1
+ row12_text_null        | 1
+ row13_int_null         | 1
+ row14_double_null      | 1
+ row15_decimal_null     | 1
+ row16_timestamp_null   | 1
+ row17_real_null        | 1
+ row18_bigint_null      | 1
+ row19_bool_null        | 1
+ row2                   | 2
+ row20_tinyint_null     | 1
+ row21_smallint_null    | 1
+ row22_date_null        | 1
+ row23_varchar_null     | 1
+ row24_char_null        | 1
+ row25_binary_null      | 
+ row26_uuid_null        | 1
+ row27_timestamptz_null | 1
+ row3                   | 3
+ row4                   | 4
+ row5                   | 5
+ row6                   | 6
+ row7                   | 7
+ row8                   | 8
+ row9                   | 9
+(27 rows)
+
+-- every column must match the FORMAT 'CUSTOM' table over the same source
+SELECT count(*) AS text_minus_custom FROM (SELECT * FROM pxf_jdbc_text_format EXCEPT SELECT * FROM pxf_jdbc_single_fragment) x;
+ text_minus_custom 
+-------------------
+                 0
+(1 row)
+
+SELECT count(*) AS custom_minus_text FROM (SELECT * FROM pxf_jdbc_single_fragment EXCEPT SELECT * FROM pxf_jdbc_text_format) x;
+ custom_minus_text 
+-------------------
+                 0
+(1 row)
+
+-- bytea values whose bytes depend on the hex prefix's escaping, against the native table
+SELECT id, coalesce(encode(bin, 'hex'), 'null') AS bin_hex FROM pxf_jdbc_text_format_bytea ORDER BY id;
+ id | bin_hex 
+----+---------
+  1 | 0102ff
+  2 | null
+  3 | 5c2c22
+  4 | 
+(4 rows)
+
+SELECT count(*) AS text_minus_native FROM (SELECT * FROM pxf_jdbc_text_format_bytea EXCEPT SELECT * FROM gpdb_bytea_text_format) x;
+ text_minus_native 
+-------------------
+                 0
+(1 row)
+
+SELECT count(*) AS native_minus_text FROM (SELECT * FROM gpdb_bytea_text_format EXCEPT SELECT * FROM pxf_jdbc_text_format_bytea) x;
+ native_minus_text 
+-------------------
+                 0
+(1 row)
+
