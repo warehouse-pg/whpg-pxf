@@ -3,12 +3,11 @@ package org.greenplum.pxf.automation.features.jdbc;
 import java.io.File;
 
 import annotations.FailsWithFDW;
+import annotations.SkipForFDW;
 import annotations.WorksWithFDW;
 import org.greenplum.pxf.automation.structures.tables.basic.Table;
 import org.greenplum.pxf.automation.structures.tables.pxf.ExternalTable;
 import org.greenplum.pxf.automation.structures.tables.utils.TableFactory;
-import org.greenplum.pxf.automation.utils.system.FDWUtils;
-import org.testng.SkipException;
 import org.testng.annotations.Test;
 
 import org.greenplum.pxf.automation.enums.EnumPartitionType;
@@ -472,13 +471,12 @@ public class JdbcTest extends BaseFeature {
      * FORMAT 'TEXT' with the jdbc profile. An external table sends its format only when
      * it is CSV, and the jdbc profile has no format suffix, so the server gets no table
      * format here; every column, bytea included, must read back as through FORMAT 'CUSTOM'.
-     * External tables only: pxf_fdw always sends the format.
+     * External tables only: pxf_fdw always sends the format. Skipped there by the
+     * annotation, so the skip carries the framework's own reason.
      */
+    @SkipForFDW
     @Test(groups = {"features", "gpdb", "security", "jdbc"})
     public void textFormatTable() throws Exception {
-        if (FDWUtils.useFDW) {
-            throw new SkipException("external tables only: pxf_fdw always sends the table format");
-        }
         ExternalTable pxfJdbcTextFormat = TableFactory.getPxfJdbcReadableTable(
                 "pxf_jdbc_text_format",
                 TYPES_TABLE_FIELDS,
