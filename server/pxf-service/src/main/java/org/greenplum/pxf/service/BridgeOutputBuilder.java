@@ -482,9 +482,11 @@ public class BridgeOutputBuilder {
                     if (field.val == null) {
                         return greenplumCSV.getValueOfNull();
                     } else if (field.type == DataType.BYTEA.getOID()) {
-                        // check for Format Type here. if the Format Type is CSV, we should escape using single \
-                        // for Text or Custom Format types, it should \\
-                        String hexPrepend = gpdbTableformat.equalsIgnoreCase("csv") ? "\\x" : "\\\\x";
+                        // A CSV table gets a single \ before the hex digits; a TEXT table, or a custom
+                        // formatter on the TEXT wire, gets \\. External tables send the format only
+                        // for CSV, so a profile without a format suffix (jdbc, hive, ...) leaves it
+                        // null for TEXT, which therefore is not CSV.
+                        String hexPrepend = "csv".equalsIgnoreCase(gpdbTableformat) ? "\\x" : "\\\\x";
                         return hexPrepend + Hex.encodeHexString((byte[]) field.val);
                     } else if (field.type == DataType.NUMERIC.getOID() || !DataType.isTextForm(field.type)) {
                         return field.val.toString();

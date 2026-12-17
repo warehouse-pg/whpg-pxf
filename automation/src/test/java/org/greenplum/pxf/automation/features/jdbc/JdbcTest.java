@@ -3,6 +3,7 @@ package org.greenplum.pxf.automation.features.jdbc;
 import java.io.File;
 
 import annotations.FailsWithFDW;
+import annotations.SkipForFDW;
 import annotations.WorksWithFDW;
 import org.greenplum.pxf.automation.structures.tables.basic.Table;
 import org.greenplum.pxf.automation.structures.tables.pxf.ExternalTable;
@@ -464,6 +465,53 @@ public class JdbcTest extends BaseFeature {
     @Test(groups = {"features", "gpdb", "security", "jdbc"})
     public void singleFragmentTable() throws Exception {
         runSqlTest("features/jdbc/single_fragment");
+    }
+
+    /*
+     * FORMAT 'TEXT' with the jdbc profile. An external table sends its format only when
+     * it is CSV, and the jdbc profile has no format suffix, so the server gets no table
+     * format here; every column, bytea included, must read back as through FORMAT 'CUSTOM'.
+     * External tables only: pxf_fdw always sends the format. Skipped there by the
+     * annotation, so the skip carries the framework's own reason.
+     */
+    @SkipForFDW
+    @Test(groups = {"features", "gpdb", "security", "jdbc"})
+    public void textFormatTable() throws Exception {
+        ExternalTable pxfJdbcTextFormat = TableFactory.getPxfJdbcReadableTable(
+                "pxf_jdbc_text_format",
+                TYPES_TABLE_FIELDS,
+                gpdbNativeTableTypes.getName(),
+                POSTGRES_DRIVER_CLASS,
+                GPDB_PXF_AUTOMATION_DB_JDBC + gpdb.getMasterHost() + ":" + gpdb.getPort() + "/pxfautomation",
+                gpdb.getUserName());
+        pxfJdbcTextFormat.setFormat("TEXT");
+        pxfJdbcTextFormat.setFormatter(null);
+        pxfJdbcTextFormat.setHost(pxfHost);
+        pxfJdbcTextFormat.setPort(pxfPort);
+        gpdb.createTableAndVerify(pxfJdbcTextFormat);
+
+        // The types table's bytea values are single printable bytes, which read back the
+        // same whichever escaping the hex prefix gets; these values do not.
+        String[] byteaFields = new String[]{"id int", "bin bytea"};
+        Table byteaSource = new Table("gpdb_bytea_text_format", byteaFields);
+        byteaSource.setDistributionFields(new String[]{"id"});
+        gpdb.createTableAndVerify(byteaSource);
+        gpdb.runQuery("INSERT INTO " + byteaSource.getName()
+                + " VALUES (1, '\\x0102ff'), (2, NULL), (3, '\\x5c2c22'), (4, '\\x')");
+        ExternalTable pxfJdbcTextFormatBytea = TableFactory.getPxfJdbcReadableTable(
+                "pxf_jdbc_text_format_bytea",
+                byteaFields,
+                byteaSource.getName(),
+                POSTGRES_DRIVER_CLASS,
+                GPDB_PXF_AUTOMATION_DB_JDBC + gpdb.getMasterHost() + ":" + gpdb.getPort() + "/pxfautomation",
+                gpdb.getUserName());
+        pxfJdbcTextFormatBytea.setFormat("TEXT");
+        pxfJdbcTextFormatBytea.setFormatter(null);
+        pxfJdbcTextFormatBytea.setHost(pxfHost);
+        pxfJdbcTextFormatBytea.setPort(pxfPort);
+        gpdb.createTableAndVerify(pxfJdbcTextFormatBytea);
+
+        runSqlTest("features/jdbc/text_format");
     }
 
     @Test(groups = {"features", "gpdb", "security", "jdbc"})
