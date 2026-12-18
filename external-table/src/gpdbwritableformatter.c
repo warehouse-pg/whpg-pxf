@@ -33,6 +33,8 @@
  */
 
 #include "postgres.h"
+
+#include <arpa/inet.h>
 #include "fmgr.h"
 #include "funcapi.h"
 
