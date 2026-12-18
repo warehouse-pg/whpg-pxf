@@ -17,6 +17,7 @@ import org.testng.SkipException;
 import org.testng.annotations.Test;
 
 import java.io.File;
+import java.util.Arrays;
 
 @WorksWithFDW
 public class JdbcHiveTest extends BaseFeature {
@@ -203,6 +204,16 @@ public class JdbcHiveTest extends BaseFeature {
     protected void createTablesForWriteTest(Hive hive, String hiverServerName, String serverName) throws Exception {
         // create Hive table to write to via JDBC profile
         HiveTable targetHiveTable = TableFactory.getHiveByRowCommaTable(HIVE_WRITE_TYPES_TABLE_NAME, HIVE_WRITE_TYPES_TABLE_FIELDS);
+        // Every segment writes through its own Hive session, one INSERT per
+        // row, so Hive runs INSERTs on this table at the same time. Hive 4
+        // turns a plain table into an external table and takes no lock for an
+        // INSERT into it: two of them can choose the same file name, and Hive
+        // reports success for both although only one file arrives in the
+        // table. In an insert-only transactional table each INSERT writes its
+        // own delta directory.
+        targetHiveTable.setTableProperties(Arrays.asList(
+                Arrays.asList("transactional", "true"),
+                Arrays.asList("transactional_properties", "insert_only")));
         hive.createTableAndVerify(targetHiveTable);
 
         String hiveWritableName = String.format("pxf_jdbc_%s_writable", hiverServerName);
