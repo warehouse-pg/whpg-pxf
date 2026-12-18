@@ -77,6 +77,40 @@ A `jdbc:hive2://` connection URL using `serviceDiscoveryMode=zooKeeper`
 behind ZooKeeper) is not: it requires `hive-llap-client` and
 `hadoop-yarn-registry`, which the PXF JDBC connector does not bundle.
 
+When you write to a Hive table, PXF runs one `INSERT` statement for each
+row, because the Hive JDBC driver does not support batch updates, and each
+WarehousePG segment writes through its own Hive session. Hive therefore
+runs several `INSERT` statements on the table at the same time.
+
+Write to a Hive transactional table (insert-only or full ACID). By default,
+Hive 4 creates a non-transactional table as an external table and takes no
+lock for an `INSERT` into an external table. When two of these statements
+run at the same time, Hive can report success for both and keep the row of
+only one. The `INSERT` into the PXF external table then completes without
+an error, and rows are missing from the Hive table.
+
+If the Hive table cannot be transactional, for example because you read it
+with a `hive[:*]` profile (see [Reading Hive Table Data](hive_pxf.html)),
+make Hive lock external tables: set the Hive property
+`hive.txn.ext.locking.enabled` to `true` for the PXF session. Add a
+[session-level property](jdbc_cfg.html#sessprop) to the `jdbc-site.xml`
+file of the server:
+
+``` xml
+<property>
+    <name>jdbc.session.property.hive.txn.ext.locking.enabled</name>
+    <value>true</value>
+</property>
+```
+
+Hive then locks the table for each `INSERT` and runs the statements one
+after the other, so the write takes longer. The property has an effect only
+when HiveServer2 runs with `hive.support.concurrency` set to `true`,
+`hive.txn.manager` set to `org.apache.hadoop.hive.ql.lockmgr.DbTxnManager`
+and `hive.txn.strict.locking.mode` set to `true` (the default). If
+HiveServer2 does not allow a session to change the property, set it in the
+HiveServer2 configuration.
+
 ## <a id="queryextdata"></a>Accessing an External SQL Database
 The PXF JDBC connector supports a single profile named `jdbc`. You can both read data from and write data to an external SQL database table with this profile. You can also use the connector to run a static, named query in external SQL database and read the results.
 
