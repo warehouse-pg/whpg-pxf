@@ -30,6 +30,10 @@ import org.apache.hadoop.mapred.InputSplit;
 import org.apache.hadoop.mapred.JobConf;
 import org.apache.hadoop.mapred.RecordReader;
 import org.apache.hadoop.mapred.Reporter;
+import org.greenplum.pxf.api.error.PxfRuntimeException;
+import org.greenplum.pxf.api.utilities.Utilities;
+import org.slf4j.Logger;
+import org.slf4j.LoggerFactory;
 
 import java.io.IOException;
 
@@ -42,6 +46,23 @@ import java.io.IOException;
  */
 public class PxfInputFormat extends FileInputFormat {
 
+    private static final Logger LOG = LoggerFactory.getLogger(PxfInputFormat.class);
+
+    // directory that all listed files must be in, null if there is no restriction
+    private final Path basePath;
+
+    public PxfInputFormat() {
+        this(null);
+    }
+
+    /**
+     * @param basePath the directory that all listed files must be in, or null
+     *                 to list files without a restriction
+     */
+    public PxfInputFormat(Path basePath) {
+        this.basePath = basePath;
+    }
+
     @Override
     public RecordReader getRecordReader(InputSplit split,
                                         JobConf conf,
@@ -49,9 +70,38 @@ public class PxfInputFormat extends FileInputFormat {
         throw new UnsupportedOperationException("PxfInputFormat should not be used for reading data, but only for obtaining the splits of a file");
     }
 
+    /**
+     * Lists the input files and fails if any of them is not under the base path.
+     * {@link #getSplits} obtains its files from this method as well.
+     */
     @Override
     public FileStatus[] listStatus(JobConf job) throws IOException {
-        return super.listStatus(job);
+        FileStatus[] files = super.listStatus(job);
+        if (basePath != null) {
+            for (FileStatus file : files) {
+                if (!isUnderBasePath(file.getPath())) {
+                    // the resolved path goes only to the log, it must not be disclosed to the user
+                    LOG.warn("Refusing access to '{}' because it is outside of the base path '{}'",
+                            Utilities.maskNonPrintables(file.getPath().toString()), basePath);
+                    throw new PxfRuntimeException("the provided path is invalid. It refers to files outside of the base path configured for the server");
+                }
+            }
+        }
+        return files;
+    }
+
+    /**
+     * Compares only the path component of the URIs, since the filesystem can
+     * report a different form of the authority, such as one with a port.
+     */
+    private boolean isUnderBasePath(Path file) {
+        String base = basePath.toUri().getPath();
+        String path = file.toUri().getPath();
+        if (!base.endsWith("/")) {
+            // compare whole directory names, "/data/share2" is not under "/data/share"
+            base += "/";
+        }
+        return (path + "/").startsWith(base) && !(path + "/").contains("/../");
     }
 
     /**

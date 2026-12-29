@@ -20,6 +20,7 @@ package org.greenplum.pxf.plugins.hdfs;
  */
 
 
+import org.apache.commons.lang3.StringUtils;
 import org.apache.commons.lang3.Strings;
 import org.apache.hadoop.fs.Path;
 import org.apache.hadoop.mapred.FileSplit;
@@ -109,7 +110,7 @@ public class HdfsDataFragmenter extends BaseFragmenter {
 
     protected List<InputSplit> getSplits(Path path) throws IOException {
         JobConf jobConf = getJobConf();
-        PxfInputFormat pxfInputFormat = new PxfInputFormat();
+        PxfInputFormat pxfInputFormat = getPxfInputFormat();
         PxfInputFormat.setInputPaths(jobConf, path);
         InputSplit[] splits = pxfInputFormat.getSplits(jobConf, 1);
         List<InputSplit> result = new ArrayList<>();
@@ -127,6 +128,16 @@ public class HdfsDataFragmenter extends BaseFragmenter {
         }
 
         return result;
+    }
+
+    /**
+     * Returns the input format that lists the files of the data source and
+     * restricts them to the base path, if the server has one configured.
+     */
+    protected PxfInputFormat getPxfInputFormat() {
+        boolean hasBasePath = StringUtils.isNotBlank(configuration.get(HcfsType.CONFIG_KEY_BASE_PATH));
+        // build the base path the same way as the path of the data source to make them comparable
+        return new PxfInputFormat(hasBasePath ? new Path(hcfsType.getDataUri(configuration, "")) : null);
     }
 
     protected JobConf getJobConf() {
