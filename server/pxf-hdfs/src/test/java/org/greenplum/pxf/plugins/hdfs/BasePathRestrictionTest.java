@@ -4,10 +4,12 @@ import org.apache.hadoop.conf.Configuration;
 import org.apache.hadoop.fs.FileSystem;
 import org.apache.hadoop.fs.Path;
 import org.apache.hadoop.fs.RawLocalFileSystem;
+import org.apache.hadoop.mapred.InvalidInputException;
 import org.apache.hadoop.mapred.JobConf;
 import org.greenplum.pxf.api.error.PxfRuntimeException;
 import org.greenplum.pxf.api.model.Fragment;
 import org.greenplum.pxf.api.model.RequestContext;
+import org.greenplum.pxf.plugins.hdfs.utilities.BasePath;
 import org.greenplum.pxf.plugins.hdfs.utilities.PxfInputFormat;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
@@ -46,7 +48,9 @@ public class BasePathRestrictionTest {
         write("share/sub/c.txt");
         write("share2/secret.txt");
         write("admin/secret.txt");
-        Files.createFile(Files.createDirectories(root.resolve("void")).resolve("empty.txt"));
+        write("hidden/.secret.txt");
+        write("hidden/_secret.txt");
+        Files.createDirectories(root.resolve("void"));
         configuration = new Configuration();
         configuration.set("pxf.fs.basePath", root.resolve("share").toString());
     }
@@ -57,8 +61,17 @@ public class BasePathRestrictionTest {
             "admin",
             // a sibling directory that has the base path as the prefix of its name
             "share2/secret.txt",
-            // no data, but still outside
+            // the outcome must not depend on what exists outside of the base path
             "void/empty.txt",
+            "void",
+            "hidden",
+            "admin/missing.txt",
+            "missing",
+            "admin/*",
+            "admin/missing*",
+            "missing/*",
+            "*/secret.txt",
+            "*",
     })
     public void testOutsideOfBasePathIsRefused(String file) {
         for (HdfsDataFragmenter fragmenter : fragmenters("a.txt")) {
@@ -100,6 +113,13 @@ public class BasePathRestrictionTest {
     }
 
     @Test
+    public void testListedFilesAreCheckedAsWell() {
+        BasePath basePath = new BasePath(new Path(root + "/share"));
+        basePath.verify(new Path(root + "/share/a.txt"));
+        assertRefused(assertThrows(Exception.class, () -> basePath.verify(new Path(root + "/share2/secret.txt"))));
+    }
+
+    @Test
     public void testInsideOfBasePathIsReturned() throws Exception {
         assertFiles("a.txt", "share/a.txt");
         assertFiles("/a.txt", "share/a.txt");
@@ -107,6 +127,13 @@ public class BasePathRestrictionTest {
         assertFiles("sub/*.txt", "share/sub/b.txt", "share/sub/c.txt");
         assertFiles("sub/{b,c}.txt", "share/sub/b.txt", "share/sub/c.txt");
         assertFiles("{a.txt,sub/b.txt}", "share/a.txt", "share/sub/b.txt");
+        assertFiles("s*/{b,c}.t?t", "share/sub/b.txt", "share/sub/c.txt");
+        assertFiles("*/[bc].txt", "share/sub/b.txt", "share/sub/c.txt");
+        for (String missing : new String[]{"missing.txt", "missing*", "sub/missing/*"}) {
+            for (HdfsDataFragmenter fragmenter : fragmenters(missing)) {
+                assertThrows(InvalidInputException.class, fragmenter::getFragments);
+            }
+        }
     }
 
     @Test
