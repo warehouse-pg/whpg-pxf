@@ -68,11 +68,12 @@ public abstract class HdfsAtomicDataAccessor extends BasePlugin implements Acces
             return false;
         }
 
+        Path file = HcfsType.getFileForRead(context);
         URI uri = URI.create(context.getDataSource());
         // input data stream, FileSystem.get actually
         // returns an FSDataInputStream
         FileSystem fs = FileSystem.get(uri, configuration);
-        inputStream = fs.open(new Path(context.getDataSource()));
+        inputStream = fs.open(file);
 
         return (inputStream != null);
     }

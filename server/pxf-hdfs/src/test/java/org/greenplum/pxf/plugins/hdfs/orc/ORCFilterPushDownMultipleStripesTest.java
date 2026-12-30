@@ -75,6 +75,7 @@ public class ORCFilterPushDownMultipleStripesTest extends ORCVectorizedBaseTest 
         context.setUser("test-user");
         context.setRequestType(RequestContext.RequestType.READ_BRIDGE);
         context.setConfiguration(new Configuration());
+        context.getConfiguration().set("pxf.fs.basePath", "/");
         context.setDataSource(path);
         context.setTupleDescription(columnDescriptors);
         context.addOption("MAP_BY_POSITION", "true");

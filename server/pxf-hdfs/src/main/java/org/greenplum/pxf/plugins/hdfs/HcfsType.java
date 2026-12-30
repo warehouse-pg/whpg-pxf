@@ -3,14 +3,17 @@ package org.greenplum.pxf.plugins.hdfs;
 import org.apache.commons.lang.StringUtils;
 import org.apache.hadoop.conf.Configuration;
 import org.apache.hadoop.fs.FileSystem;
+import org.apache.hadoop.fs.Path;
 import org.apache.hadoop.io.compress.CompressionCodec;
 import org.apache.hadoop.mapreduce.MRJobConfig;
 import org.greenplum.pxf.api.error.PxfRuntimeException;
 import org.greenplum.pxf.api.model.RequestContext;
 import org.greenplum.pxf.api.utilities.Utilities;
+import org.greenplum.pxf.plugins.hdfs.utilities.BasePath;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
 
+import java.io.IOException;
 import java.net.URI;
 import java.util.Arrays;
 
@@ -27,6 +30,12 @@ public enum HcfsType {
         public String getDataUri(RequestContext context) {
             String profileScheme = StringUtils.isBlank(context.getProfileScheme()) ? "" : context.getProfileScheme() + "://";
             return getDataUriForPrefix(context, profileScheme);
+        }
+
+        @Override
+        protected String getBaseUri(RequestContext context) {
+            String profileScheme = StringUtils.isBlank(context.getProfileScheme()) ? "" : context.getProfileScheme() + "://";
+            return getDataUriForPrefix(context.getConfiguration(), "", profileScheme);
         }
     },
     FILE {
@@ -182,6 +191,56 @@ public enum HcfsType {
      */
     public String getDataUri(Configuration configuration, String path) {
         return getDataUriForPrefix(configuration, path, this.prefix);
+    }
+
+    /**
+     * Returns the URI that the data sources of the server are relative to.
+     *
+     * @param context The input data parameters
+     * @return the URI of the base path, or of the root of the filesystem if there is none
+     */
+    protected String getBaseUri(RequestContext context) {
+        return getDataUriForPrefix(context.getConfiguration(), "", this.prefix);
+    }
+
+    /**
+     * Returns the file to read for the current fragment. Fails if the file is not
+     * on the filesystem of the server or not under its base path. Accessors have to
+     * get the file from here.
+     *
+     * @param context The input data parameters, with the name of the file as the data source
+     * @return the path of the file
+     */
+    public static Path getFileForRead(RequestContext context) {
+        Configuration configuration = context.getConfiguration();
+        Path file = new Path(context.getDataSource());
+        // fails for local files if there is no base path
+        Path base = new Path(getHcfsType(context).getBaseUri(context));
+
+        URI defaultFS = FileSystem.getDefaultUri(configuration);
+        URI uri = file.toUri();
+        String scheme = uri.getScheme() == null ? defaultFS.getScheme() : uri.getScheme();
+        String authority = uri.getScheme() == null && uri.getAuthority() == null ? defaultFS.getAuthority() : uri.getAuthority();
+        // an object store has no authority here if the base path does not start with a bucket
+        String baseAuthority = base.toUri().getAuthority();
+        if (!isSameFileSystem(base.toUri().getScheme(), scheme, configuration)
+                || StringUtils.isNotEmpty(baseAuthority) && !baseAuthority.equalsIgnoreCase(authority)) {
+            throw new PxfRuntimeException("the provided path is invalid. It does not refer to the filesystem configured for the server");
+        }
+        new BasePath(base).verify(file);
+        return file;
+    }
+
+    private static boolean isSameFileSystem(String scheme, String otherScheme, Configuration configuration) {
+        if (scheme.equalsIgnoreCase(otherScheme)) {
+            return true;
+        }
+        try {
+            // files can be reported with another scheme of the same filesystem, such as s3a for s3
+            return FileSystem.getFileSystemClass(scheme, configuration) == FileSystem.getFileSystemClass(otherScheme, configuration);
+        } catch (IOException e) {
+            return false;
+        }
     }
 
     /**
