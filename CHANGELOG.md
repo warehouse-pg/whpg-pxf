@@ -409,12 +409,15 @@ Two things deliberately did **not** move:
 
 ### Bug Fixes
 
-- Security: PXF now checks that every file it lists for a read is under
+- Security: PXF now checks that every file it lists or opens for a read is under
   `pxf.fs.basePath`, and fails the request otherwise. Before, a user who could
   read through a PXF server could read files outside of its configured base
   path. This affected all profiles that read files with a base path set,
-  including every `file:*` profile. Behavior change: `pxf.fs.basePath` must
-  name a directory; a value that is a wildcard pattern no longer works.
+  including every `file:*` profile. Behavior changes: `pxf.fs.basePath` must
+  name a directory, a value that is a wildcard pattern no longer works; a file
+  is read only from the filesystem that the server is configured for; and local
+  files are read only through a server that has a base path. Symbolic links
+  under the base path are still followed, see the documentation of the property.
 - An external table with `FORMAT 'TEXT'` and a `bytea` column failed with
   `PXF server error : java.lang.NullPointerException` when its profile has no
   format suffix, such as `jdbc` or `HiveText`. An external table sends its
