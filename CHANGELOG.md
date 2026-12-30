@@ -10,6 +10,9 @@ may not resolve. Releases from 6.10.2 onward are cut from this repository.
 
 ### Bug Fixes:
 
+- Security: the `DemoFileWritableAccessor` example plugin, which is a part of the
+  PXF application, now writes only to `/tmp/pxf` on the PXF hosts and refuses
+  any other location.
 - Security: PXF now checks that every file it lists or opens for a read is under
   `pxf.fs.basePath`, and fails the request otherwise. Before, a user who could
   read through a PXF server could read files outside of its configured base
