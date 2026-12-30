@@ -4,21 +4,26 @@ import org.apache.hadoop.conf.Configuration;
 import org.apache.hadoop.fs.Path;
 import org.greenplum.pxf.api.error.PxfRuntimeException;
 import org.greenplum.pxf.api.model.Accessor;
+import org.greenplum.pxf.api.model.Fragment;
 import org.greenplum.pxf.api.model.RequestContext;
 import org.greenplum.pxf.plugins.hdfs.avro.AvroSchemaFileReaderFactory;
 import org.greenplum.pxf.plugins.hdfs.avro.AvroUtilities;
 import org.greenplum.pxf.plugins.hdfs.orc.ORCVectorizedAccessor;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
+import org.junit.jupiter.api.io.TempDir;
 import org.junit.jupiter.params.ParameterizedTest;
 import org.junit.jupiter.params.provider.CsvSource;
 import org.junit.jupiter.params.provider.ValueSource;
 
+import java.net.URI;
+import java.nio.file.Files;
 import java.util.Arrays;
 import java.util.List;
 
 import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertThrows;
+import static org.junit.jupiter.api.Assertions.assertTrue;
 
 /**
  * Tests that files are opened for a read only if they are under pxf.fs.basePath
@@ -122,6 +127,35 @@ public class FileForReadTest {
         // resolvers can obtain the schema without the accessor
         Exception e = assertThrows(RuntimeException.class, () -> avroUtilities.obtainSchema(context, HcfsType.FILE));
         assertEquals(OUTSIDE, e.getCause().getMessage());
+    }
+
+    @Test
+    public void testFileFragmenterNameUnderBasePathWithEscapedCharacter(@TempDir java.nio.file.Path directory) throws Exception {
+        java.nio.file.Path share = Files.createDirectories(directory.resolve("my share"));
+        Files.createFile(Files.createDirectories(share.resolve("dir")).resolve("a.csv"));
+        Files.createFile(Files.createDirectories(directory.resolve("my shared")).resolve("b.csv"));
+        configure("file:///", "file", share.toString(), "dir");
+
+        // the fragmenter names a fragment with the URI of the file, where a space is %20
+        String name = getFileFragmentName();
+        assertTrue(name.endsWith("/my%20share/dir/a.csv"), name);
+
+        // an accessor that reads the name as a URI passes the decoded file
+        Path file = HcfsType.getFileForRead(context, new Path(URI.create(name)));
+        assertEquals(share.resolve("dir/a.csv").toString(), file.toUri().getPath());
+
+        Path other = new Path(URI.create(name.replace("/my%20share/dir/a.csv", "/my%20shared/b.csv")));
+        Exception e = assertThrows(PxfRuntimeException.class, () -> HcfsType.getFileForRead(context, other));
+        assertEquals(OUTSIDE, e.getMessage());
+    }
+
+    private String getFileFragmentName() throws Exception {
+        HdfsFileFragmenter fragmenter = new HdfsFileFragmenter();
+        fragmenter.setRequestContext(context);
+        fragmenter.afterPropertiesSet();
+        List<Fragment> fragments = fragmenter.getFragments();
+        assertEquals(1, fragments.size());
+        return fragments.get(0).getSourceName();
     }
 
     private void configure(String defaultFS, String scheme, String basePath, String file) {
