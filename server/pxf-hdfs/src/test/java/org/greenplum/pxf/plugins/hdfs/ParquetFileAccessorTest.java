@@ -53,12 +53,13 @@ public class ParquetFileAccessorTest {
         Path file = tempDir.resolve("huge_field_footer.parquet");
         Files.write(file, parquetFileWithFooter(footerWithBinaryFieldOfLength(0x7FFFFFF0)));
 
-        context.setProfileScheme("localfile");
+        context.setProfileScheme("file");
         context.setRequestType(RequestContext.RequestType.READ_BRIDGE);
         context.setDataSource(file.toString());
         context.setFragmentMetadata(new HcfsFragmentMetadata(0, Files.size(file)));
         context.setTupleDescription(Collections.emptyList());
         context.setConfiguration(new Configuration());
+        context.getConfiguration().set("pxf.fs.basePath", "/");
         accessor.setRequestContext(context);
         accessor.afterPropertiesSet();
 

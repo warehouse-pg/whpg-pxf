@@ -24,6 +24,7 @@ dependencies {
      * Implementation Dependencies
      *******************************/
 
+    implementation(project(':pxf-hdfs'))
     implementation(project(':pxf-jdbc'))
     implementation("com.google.guava:guava")
     implementation("commons-codec:commons-codec")

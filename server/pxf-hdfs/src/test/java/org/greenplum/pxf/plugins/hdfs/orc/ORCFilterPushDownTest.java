@@ -46,6 +46,7 @@ public class ORCFilterPushDownTest extends ORCVectorizedBaseTest {
         context.setFragmentMetadata(new HcfsFragmentMetadata(0, 2257));
         context.setTupleDescription(columnDescriptors);
         context.setConfiguration(new Configuration());
+        context.getConfiguration().set("pxf.fs.basePath", "/");
 
         accessor.setRequestContext(context);
         resolver.setRequestContext(context);

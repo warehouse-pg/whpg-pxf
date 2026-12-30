@@ -21,6 +21,7 @@ import org.greenplum.pxf.api.model.Accessor;
 import org.greenplum.pxf.api.model.BasePlugin;
 import org.greenplum.pxf.api.model.GreenplumCSV;
 import org.greenplum.pxf.api.model.RequestContext;
+import org.greenplum.pxf.plugins.hdfs.HcfsType;
 
 import java.io.BufferedReader;
 import java.io.IOException;
@@ -62,6 +63,7 @@ public class S3SelectAccessor extends BasePlugin implements Accessor {
      */
     @Override
     public void afterPropertiesSet() {
+        HcfsType.getFileForRead(context);
         name = URI.create(context.getDataSource());
         s3Client = initS3Client();
         lineReadCount = 0;

@@ -48,6 +48,7 @@ class ORCVectorizedAccessorTest extends ORCVectorizedBaseTest {
         context.setServerName("fakeServerName");
         context.setUser("test-user");
         context.setConfiguration(new Configuration());
+        context.getConfiguration().set("pxf.fs.basePath", "/");
     }
 
     @Test

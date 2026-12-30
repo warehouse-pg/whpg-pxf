@@ -185,12 +185,12 @@ public final class AvroUtilities {
         }
 
         // reading from external: get the schema from data source
-        return readSchemaFromAvroDataSource(context.getConfiguration(), context.getDataSource());
+        return readSchemaFromAvroDataSource(context.getConfiguration(), HcfsType.getFileForRead(context));
     }
 
-    private Schema readSchemaFromAvroDataSource(Configuration configuration, String dataSource) throws IOException {
+    private Schema readSchemaFromAvroDataSource(Configuration configuration, Path file) throws IOException {
         DatumReader<GenericRecord> datumReader = new GenericDatumReader<>();
-        FsInput inStream = new FsInput(new Path(dataSource), configuration);
+        FsInput inStream = new FsInput(file, configuration);
 
         try (DataFileReader<GenericRecord> fileReader = new DataFileReader<>(inStream, datumReader)) {
             return fileReader.getSchema();

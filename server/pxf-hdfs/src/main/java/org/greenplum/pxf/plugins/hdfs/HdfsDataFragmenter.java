@@ -137,7 +137,7 @@ public class HdfsDataFragmenter extends BaseFragmenter {
     protected PxfInputFormat getPxfInputFormat() {
         boolean hasBasePath = StringUtils.isNotBlank(configuration.get(HcfsType.CONFIG_KEY_BASE_PATH));
         // build the base path the same way as the path of the data source to make them comparable
-        return new PxfInputFormat(hasBasePath ? new Path(hcfsType.getDataUri(configuration, "")) : null);
+        return new PxfInputFormat(hasBasePath ? new Path(hcfsType.getBaseUri(context)) : null);
     }
 
     protected JobConf getJobConf() {
