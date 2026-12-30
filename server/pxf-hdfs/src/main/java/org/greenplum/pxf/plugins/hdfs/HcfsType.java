@@ -213,8 +213,21 @@ public enum HcfsType {
      * @return the path of the file
      */
     public static Path getFileForRead(RequestContext context) {
+        return getFileForRead(context, new Path(context.getDataSource()));
+    }
+
+    /**
+     * Returns the given file if the current fragment may read it. Fails if the file
+     * is not on the filesystem of the server or not under its base path. For an
+     * accessor that does not open the data source as a path string: it has to pass
+     * the file in the form that it opens, and open the file that is returned.
+     *
+     * @param context The input data parameters
+     * @param file    The file that the accessor is about to open
+     * @return the given file
+     */
+    public static Path getFileForRead(RequestContext context, Path file) {
         Configuration configuration = context.getConfiguration();
-        Path file = new Path(context.getDataSource());
         // fails for local files if there is no base path
         Path base = new Path(getHcfsType(context).getBaseUri(context));
 
