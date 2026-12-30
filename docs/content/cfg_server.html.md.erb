@@ -132,6 +132,10 @@ When you configure the `pxf.fs.basePath` property for a server, PXF considers th
 
 <div class="note info"><b>Note:</b> You must set <code>pxf.fs.basePath</code> when you configure a PXF server for access to a network file system with a <code>file:*</code> profile. This property is optional for a PXF server that accesses a file in Hadoop or in an object store.</div>
 
+The value of `pxf.fs.basePath` must be the path of a directory. Wildcard patterns are not supported.
+
+PXF does not resolve symbolic links when it checks that a file is under the base path. When a symbolic link under the base path refers to a file or directory elsewhere, PXF follows the link and reads the target with the permissions of the PXF service account. The property therefore restricts users only when everyone who can create files under the base path, including through another host that mounts the same network file system, is trusted with the files that the PXF service account can read.
+
 
 ## <a id="usercfg"></a>Configuring a PXF User
 
