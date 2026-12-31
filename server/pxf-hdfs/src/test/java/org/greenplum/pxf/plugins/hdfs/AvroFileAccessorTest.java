@@ -39,10 +39,11 @@ public class AvroFileAccessorTest {
         context.setDataSource(avroDirectory + "test.avro");
         context.setSegmentId(0);
         context.setTransactionId("testID");
-        context.setProfileScheme("localfile");
+        context.setProfileScheme("file");
         context.setRequestType(RequestContext.RequestType.READ_BRIDGE);
         context.setDataSource(this.getClass().getClassLoader().getResource("avro/").getPath() + "test.avro");
         context.setConfiguration(new Configuration());
+        context.getConfiguration().set("pxf.fs.basePath", "/");
     }
 
     @Test

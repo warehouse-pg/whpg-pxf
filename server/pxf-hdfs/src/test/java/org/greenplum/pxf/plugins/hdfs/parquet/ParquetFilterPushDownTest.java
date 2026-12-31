@@ -68,12 +68,13 @@ public class ParquetFilterPushDownTest extends ParquetBaseTest {
         context.setServerName("fakeServerName");
         context.setUser("fakeUser");
         context.setUser("test-user");
-        context.setProfileScheme("localfile");
+        context.setProfileScheme("file");
         context.setRequestType(RequestContext.RequestType.READ_BRIDGE);
         context.setDataSource(path);
         context.setFragmentMetadata(new HcfsFragmentMetadata(0, 4196));
         context.setTupleDescription(super.columnDescriptors);
         context.setConfiguration(new Configuration());
+        context.getConfiguration().set("pxf.fs.basePath", "/");
 
         accessor.setRequestContext(context);
         resolver.setRequestContext(context);

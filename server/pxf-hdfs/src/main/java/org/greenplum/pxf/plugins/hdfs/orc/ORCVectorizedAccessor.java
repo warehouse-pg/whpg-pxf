@@ -103,7 +103,7 @@ public class ORCVectorizedAccessor extends BasePlugin implements Accessor {
 
     @Override
     public boolean openForRead() throws IOException {
-        Path file = new Path(context.getDataSource());
+        Path file = HcfsType.getFileForRead(context);
         FileSplit fileSplit = HdfsUtilities.parseFileSplit(context.getDataSource(), context.getFragmentMetadata());
 
         fileReader = OrcFile.createReader(file, OrcFile

@@ -16,11 +16,13 @@ import com.amazonaws.services.s3.model.SelectObjectContentRequest;
 import com.amazonaws.services.s3.model.SelectObjectContentResult;
 import org.apache.commons.lang3.Strings;
 import org.apache.commons.lang3.StringUtils;
+import org.apache.hadoop.fs.Path;
 import org.greenplum.pxf.api.OneRow;
 import org.greenplum.pxf.api.model.Accessor;
 import org.greenplum.pxf.api.model.BasePlugin;
 import org.greenplum.pxf.api.model.GreenplumCSV;
 import org.greenplum.pxf.api.model.RequestContext;
+import org.greenplum.pxf.plugins.hdfs.HcfsType;
 
 import java.io.BufferedReader;
 import java.io.IOException;
@@ -62,7 +64,8 @@ public class S3SelectAccessor extends BasePlugin implements Accessor {
      */
     @Override
     public void afterPropertiesSet() {
-        name = URI.create(context.getDataSource());
+        // the name of the fragment is a URI, so check the decoded name that is requested
+        name = HcfsType.getFileForRead(context, new Path(URI.create(context.getDataSource()))).toUri();
         s3Client = initS3Client();
         lineReadCount = 0;
     }

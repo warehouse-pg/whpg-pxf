@@ -24,18 +24,31 @@ import org.greenplum.pxf.api.OneRow;
 import java.io.BufferedOutputStream;
 import java.io.IOException;
 import java.io.OutputStream;
-import java.nio.file.FileSystems;
 import java.nio.file.Files;
 import java.nio.file.Path;
+import java.nio.file.Paths;
+import java.nio.file.StandardOpenOption;
 
 /**
  * PXF Accessor for writing text data into a local file.
  * <p>
- * Demo implementation.
+ * Demo implementation. It is a part of the PXF application, so it writes only to
+ * /tmp/pxf and does not let the user choose another directory.
  */
 public class DemoFileWritableAccessor extends DemoAccessor {
 
+    private static final Path DIRECTORY = Paths.get("/tmp/pxf");
+
+    private final Path directory;
     private OutputStream out;
+
+    public DemoFileWritableAccessor() {
+        this(DIRECTORY);
+    }
+
+    DemoFileWritableAccessor(Path directory) {
+        this.directory = directory;
+    }
 
     /**
      * Opens the resource for write.
@@ -45,20 +58,18 @@ public class DemoFileWritableAccessor extends DemoAccessor {
      */
     @Override
     public boolean openForWrite() throws Exception {
-        String fileName = String.format("/%s/%s_%d",
-                context.getDataSource(), context.getTransactionId(), context.getSegmentId());
-
-        Path file = FileSystems.getDefault().getPath(fileName);
-        if (Files.exists(file)) {
-            throw new IOException("File " + file.toString() + " already exists.");
+        if (!directory.equals(Paths.get("/", context.getDataSource()).normalize())) {
+            throw new IllegalArgumentException(String.format("Demo accessor can write only to '%s'", directory));
         }
 
-        Path parent = file.getParent();
-        if (Files.notExists(parent)) {
-            Files.createDirectories(parent);
+        Files.createDirectories(directory);
+        if (Files.isSymbolicLink(directory)) {
+            throw new IOException(String.format("'%s' is a symbolic link", directory));
         }
 
-        out = new BufferedOutputStream(Files.newOutputStream(file));
+        // CREATE_NEW fails if the file exists
+        Path file = directory.resolve(String.format("%s_%d", context.getTransactionId(), context.getSegmentId()));
+        out = new BufferedOutputStream(Files.newOutputStream(file, StandardOpenOption.CREATE_NEW, StandardOpenOption.WRITE));
         return true;
     }
 

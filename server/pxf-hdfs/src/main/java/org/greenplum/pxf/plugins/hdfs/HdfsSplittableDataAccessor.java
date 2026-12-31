@@ -70,8 +70,16 @@ public abstract class HdfsSplittableDataAccessor extends BasePlugin implements A
 
         // Parse fileSplit from context for reading only
         if (context.getRequestType() == RequestContext.RequestType.READ_BRIDGE) {
+            verifyFileForRead();
             fileSplit = HdfsUtilities.parseFileSplit(context.getDataSource(), context.getFragmentMetadata());
         }
+    }
+
+    /**
+     * Fails if the file of the fragment is not under the base path of the server
+     */
+    protected void verifyFileForRead() {
+        HcfsType.getFileForRead(context);
     }
 
     /**

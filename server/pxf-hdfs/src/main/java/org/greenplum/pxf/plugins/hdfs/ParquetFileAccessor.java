@@ -152,7 +152,7 @@ public class ParquetFileAccessor extends BasePlugin implements Accessor {
      */
     @Override
     public boolean openForRead() throws IOException {
-        file = new Path(context.getDataSource());
+        file = HcfsType.getFileForRead(context);
         FileSplit fileSplit = HdfsUtilities.parseFileSplit(context.getDataSource(), context.getFragmentMetadata());
 
         // Read the original schema from the parquet file

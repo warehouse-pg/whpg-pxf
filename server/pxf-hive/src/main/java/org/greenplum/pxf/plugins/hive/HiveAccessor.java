@@ -253,6 +253,15 @@ public class HiveAccessor extends HdfsSplittableDataAccessor {
     }
 
     /**
+     * The files of a Hive table are where the metastore says, the base path does not
+     * apply to them. The fragment always comes from a Hive fragmenter, since
+     * {@link #afterPropertiesSet} fails without a {@link HiveFragmentMetadata}.
+     */
+    @Override
+    protected void verifyFileForRead() {
+    }
+
+    /**
      * Opens Hive data split for read. Enables Hive partition filtering.
      * Adds column projection and predicate pushdown information to JobConf to be used by the reader, if supported.
      *

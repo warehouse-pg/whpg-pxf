@@ -4,8 +4,11 @@ import com.amazonaws.services.s3.model.InputSerialization;
 import com.amazonaws.services.s3.model.SelectObjectContentRequest;
 import org.apache.hadoop.conf.Configuration;
 import org.greenplum.pxf.api.OneRow;
+import org.greenplum.pxf.api.error.PxfRuntimeException;
 import org.greenplum.pxf.api.model.RequestContext;
 import org.junit.jupiter.api.Test;
+import org.junit.jupiter.params.ParameterizedTest;
+import org.junit.jupiter.params.provider.ValueSource;
 
 import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertNotNull;
@@ -176,6 +179,7 @@ public class S3SelectAccessorTest {
         context.setConfig("default");
         context.setUser("test-user");
         context.setDataSource("s3a://my-bucket/my/s3/path/");
+        context.setProfileScheme("s3a");
         context.setConfiguration(new Configuration());
 
         S3SelectAccessor accessor = new S3SelectAccessor();
@@ -192,6 +196,7 @@ public class S3SelectAccessorTest {
         context.setConfig("default");
         context.setUser("test-user");
         context.setDataSource("s3a://my-bucket");
+        context.setProfileScheme("s3a");
         context.setConfiguration(new Configuration());
 
         S3SelectAccessor accessor = new S3SelectAccessor();
@@ -200,6 +205,43 @@ public class S3SelectAccessorTest {
         SelectObjectContentRequest request = accessor.generateBaseCSVRequest(context);
         assertEquals("my-bucket", request.getBucketName());
         assertEquals("", request.getKey());
+    }
+
+    @Test
+    public void testAcceptsFileUnderBasePathWithEscapedCharacter() {
+        // fragments are named with the URI of the file, where a space is %20
+        RequestContext context = getContextWithBasePath("bucket/my share", "s3a://bucket/my%20share/dir/a.csv");
+        S3SelectAccessor accessor = new S3SelectAccessor();
+        accessor.setRequestContext(context);
+        accessor.afterPropertiesSet();
+        SelectObjectContentRequest request = accessor.generateBaseCSVRequest(context);
+        assertEquals("bucket", request.getBucketName());
+        assertEquals("my share/dir/a.csv", request.getKey());
+    }
+
+    @ParameterizedTest
+    @ValueSource(strings = {
+            "s3a://bucket/my%20shared/a.csv",
+            "s3a://other/my%20share/a.csv",
+            "s3a://bucket/my%20share/../secret/a.csv",
+            "s3a://bucket/my%2520share/a.csv"
+    })
+    public void testRefusesFileOutsideOfBasePathWithEscapedCharacter(String dataSource) {
+        S3SelectAccessor accessor = new S3SelectAccessor();
+        accessor.setRequestContext(getContextWithBasePath("bucket/my share", dataSource));
+        assertThrows(PxfRuntimeException.class, accessor::afterPropertiesSet);
+    }
+
+    private RequestContext getContextWithBasePath(String basePath, String dataSource) {
+        Configuration configuration = new Configuration();
+        configuration.set("pxf.fs.basePath", basePath);
+        RequestContext context = getDefaultRequestContext();
+        context.setConfig("default");
+        context.setUser("test-user");
+        context.setDataSource(dataSource);
+        context.setProfileScheme("s3a");
+        context.setConfiguration(configuration);
+        return context;
     }
 
     @Test
