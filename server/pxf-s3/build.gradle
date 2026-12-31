@@ -12,9 +12,16 @@ dependencies {
     api(project(':pxf-api'))
 
     /*******************************
+     * Compile Only Dependencies
+     *******************************/
+
+    compileOnly("org.apache.hadoop:hadoop-annotations")              { transitive = false }
+
+    /*******************************
      * Implementation Dependencies
      *******************************/
 
+    implementation(project(':pxf-hdfs'))
     implementation(project(':pxf-jdbc'))
     implementation("com.google.guava:guava")
     implementation("commons-codec:commons-codec")

@@ -42,6 +42,21 @@ import java.io.IOException;
  */
 public class PxfInputFormat extends FileInputFormat {
 
+    // directory that all listed files must be in, null if there is no restriction
+    private final BasePath basePath;
+
+    public PxfInputFormat() {
+        this(null);
+    }
+
+    /**
+     * @param basePath the directory that all listed files must be in, or null
+     *                 to list files without a restriction
+     */
+    public PxfInputFormat(Path basePath) {
+        this.basePath = basePath == null ? null : new BasePath(basePath);
+    }
+
     @Override
     public RecordReader getRecordReader(InputSplit split,
                                         JobConf conf,
@@ -49,9 +64,24 @@ public class PxfInputFormat extends FileInputFormat {
         throw new UnsupportedOperationException("PxfInputFormat should not be used for reading data, but only for obtaining the splits of a file");
     }
 
+    /**
+     * Lists the input files and fails if any of them is not under the base path.
+     * {@link #getSplits} obtains its files from this method as well.
+     */
     @Override
     public FileStatus[] listStatus(JobConf job) throws IOException {
-        return super.listStatus(job);
+        if (basePath == null) {
+            return super.listStatus(job);
+        }
+        // check before the listing, so that the outcome does not tell whether a file outside of the base path exists
+        for (Path path : getInputPaths(job)) {
+            basePath.verifyPattern(path);
+        }
+        FileStatus[] files = super.listStatus(job);
+        for (FileStatus file : files) {
+            basePath.verify(file.getPath());
+        }
+        return files;
     }
 
     /**
