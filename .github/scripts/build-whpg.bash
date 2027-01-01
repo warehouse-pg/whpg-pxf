@@ -98,8 +98,10 @@ if [ "${WHPG_MAJOR}" = "6" ]; then
   # Cache-only first (-C): with the lane's dnf cache restored, this
   # resolves entirely offline; fall back to the network on a true cold
   # cache. keepcache=1 keeps the RPMs for the cache-save step.
-  yum install -y -C --setopt=keepcache=1 python2 python2-devel \
-    || yum install -y --setopt=keepcache=1 python2 python2-devel
+  # The image also enables the PGDG repositories. Nothing here comes from
+  # them, and yum aborts when one is retired (pgdg14 returns 404).
+  yum install -y -C --disablerepo='pgdg*' --setopt=keepcache=1 python2 python2-devel \
+    || yum install -y --disablerepo='pgdg*' --setopt=keepcache=1 python2 python2-devel
   alternatives --set python /usr/bin/python2
   python --version
 

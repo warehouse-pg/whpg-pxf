@@ -60,7 +60,8 @@ if [ "${tree_gp_major}" = "6" ]; then
   # (same reason its build recipe does — see build-whpg.bash). This is
   # a fresh container, so install it here too (the RPM registers the
   # alternatives entry).
-  yum install -y --setopt=keepcache=1 python2
+  # Without PGDG, for the same reason as in build-whpg.bash.
+  yum install -y --disablerepo='pgdg*' --setopt=keepcache=1 python2
   alternatives --set python /usr/bin/python2
 fi
 
